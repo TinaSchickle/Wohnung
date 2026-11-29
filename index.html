@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Besichtigungen</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap">
+<style>
+/* Layout: links die Liste aller Termine, rechts das Formular zum Ausfüllen; am Handy nacheinander. Oben ein Wechsel zur Vergleichstabelle. */
+:root{
+  --bg:#f3f5f7; --surface:#ffffff; --surface2:#eaeef2; --line:#d9e0e7;
+  --ink:#1b2530; --muted:#5d6b79; --accent:#0f766e; --accent-ink:#ffffff; --accent-soft:#d7efec;
+  --ok:#17803d; --ok-soft:#dcf2e3; --warn:#9a5b00; --warn-soft:#fbebc8; --bad:#b4281f; --bad-soft:#f9dcd9;
+  --focus:#1d5fd1;
+  --font-body:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-head:"Sora","Manrope",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11171d; --surface:#1a222b; --surface2:#232d38; --line:#2f3b48;
+    --ink:#e8edf2; --muted:#9aa8b6; --accent:#38b2a6; --accent-ink:#06201d; --accent-soft:#16413d;
+    --ok:#52c77a; --ok-soft:#173a25; --warn:#eab04d; --warn-soft:#42300f; --bad:#f0837a; --bad-soft:#45201d;
+    --focus:#7aa8ff; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11171d; --surface:#1a222b; --surface2:#232d38; --line:#2f3b48;
+  --ink:#e8edf2; --muted:#9aa8b6; --accent:#38b2a6; --accent-ink:#06201d; --accent-soft:#16413d;
+  --ok:#52c77a; --ok-soft:#173a25; --warn:#eab04d; --warn-soft:#42300f; --bad:#f0837a; --bad-soft:#45201d;
+  --focus:#7aa8ff; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;
+  padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:var(--font-head);margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:18px}
+h1{font-size:26px;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13.5px;margin-top:4px}
+.tabs{display:flex;gap:4px;background:var(--surface2);padding:4px;border-radius:10px}
+.tabs button{border:0;background:transparent;padding:7px 14px;border-radius:7px;cursor:pointer;font-weight:600;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.savestate{font-size:12.5px;color:var(--muted);min-height:18px}
+.savestate.err{color:var(--bad)}
+
+.app{display:grid;grid-template-columns:350px minmax(0,1fr);gap:20px;align-items:start}
+.list{display:flex;flex-direction:column;gap:10px;min-width:0}
+.btn{border:1px solid var(--line);background:var(--surface);padding:9px 14px;border-radius:8px;cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.danger{color:var(--bad)}
+.btn.danger.armed{background:var(--bad);color:#fff;border-color:var(--bad)}
+.group-h{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;margin:10px 2px 0}
+.card{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;min-width:0}
+.card:hover{border-color:var(--muted)}
+.card[aria-current="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.card .t{font-weight:700;overflow-wrap:anywhere}
+.card .d{color:var(--muted);font-size:13px;margin-top:2px}
+.card .p{font-size:13.5px;margin-top:6px;font-variant-numeric:tabular-nums}
+.card .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--surface2);color:var(--muted)}
+.pill.Geplant{background:var(--warn-soft);color:var(--warn)}
+.pill.Besichtigt{background:var(--accent-soft);color:var(--accent)}
+.pill.Interesse,.pill.Beworben{background:var(--ok-soft);color:var(--ok)}
+.pill.Absage{background:var(--bad-soft);color:var(--bad)}
+.fill{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:22px 16px;color:var(--muted);text-align:center}
+
+.detail{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px;min-width:0}
+.detail .head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;margin-bottom:6px}
+.back{display:none}
+section.s{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+section.s:first-of-type{border-top:0;margin-top:8px;padding-top:0}
+section.s>h3{font-size:14px;font-weight:600;color:var(--accent);margin-bottom:12px;letter-spacing:.01em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 16px}
+.grid.wide{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fld>label,.fld>.lab{font-size:12.5px;font-weight:600;color:var(--muted)}
+.full{grid-column:1/-1}
+input[type=text],input[type=number],input[type=date],input[type=time],input[type=url],select,textarea{
+  width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+textarea{resize:vertical;min-height:64px}
+.unit{position:relative}
+.unit input{padding-right:42px}
+.unit span{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;pointer-events:none}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--line);background:var(--bg);padding:6px 12px;border-radius:99px;cursor:pointer;font-size:13.5px;font-weight:600;color:var(--muted)}
+.seg button:hover{border-color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.seg button[aria-pressed="true"][data-v="Nein"],.seg button[aria-pressed="true"][data-v="Absage"]{background:var(--bad);border-color:var(--bad);color:#fff}
+.block{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.block>h4{margin:0;font-family:var(--font-head);font-size:14px;font-weight:600}
+.dim{opacity:.4}
+.dist{display:grid;grid-template-columns:90px repeat(3,minmax(0,1fr));gap:8px 10px;align-items:center}
+.dist .h{font-size:12px;font-weight:700;color:var(--muted)}
+.dist .n{font-weight:700}
+.hint{font-size:12.5px;color:var(--muted)}
+.actions{display:flex;justify-content:flex-end;margin-top:24px;gap:8px}
+.placeholder{padding:48px 16px;text-align:center;color:var(--muted)}
+
+.cmp{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow-x:auto}
+.cmp table{border-collapse:collapse;width:100%;min-width:900px;font-variant-numeric:tabular-nums}
+.cmp th,.cmp td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:13.5px;vertical-align:top;white-space:nowrap}
+.cmp th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--surface2)}
+.cmp tbody tr{cursor:pointer}
+.cmp tbody tr:hover{background:var(--surface2)}
+.cmp td.na{color:var(--muted)}
+.yes{color:var(--ok);font-weight:700}
+.no{color:var(--bad);font-weight:700}
+
+@media (max-width:859px){
+  .app{display:block}
+  .app[data-view="list"] .detail{display:none}
+  .app[data-view="detail"] .list{display:none}
+  .back{display:inline-block}
+  .detail{padding:16px}
+  .dist{grid-template-columns:70px repeat(3,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:no-preference){.card,.btn,.seg button{transition:border-color .12s,background .12s}}
+
+html{-webkit-text-size-adjust:100%}
+body{margin:0}
+.login{max-width:380px;margin:60px auto 0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px}
+.login h2{font-size:18px;margin-bottom:4px}
+.login form{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.login .msg{font-size:13px;color:var(--bad);min-height:18px}
+body.locked header.top .tabs,body.locked #app,body.locked #cmp-pane,body.locked #btn-out{display:none!important}
+body:not(.locked) #login{display:none}
+.seedbox{background:var(--surface);border:1px dashed var(--accent);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;font-size:13.5px}
+.linkbtn{border:0;background:none;color:var(--muted);text-decoration:underline;cursor:pointer;padding:0;font-size:13px}
+</style>
+</head>
+<body class="locked">
+
+<div class="wrap">
+  <section class="login" id="login">
+    <h2>Anmelden</h2>
+    <div class="hint">Die Besichtigungen sind nur mit deinem Konto sichtbar.</div>
+    <form id="login-form">
+      <div class="fld"><label for="l_mail">E-Mail</label><input type="text" id="l_mail" inputmode="email" autocomplete="username"></div>
+      <div class="fld"><label for="l_pw">Passwort</label><input type="password" id="l_pw" autocomplete="current-password" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)"></div>
+      <button class="btn primary" type="submit" id="l_go">Anmelden</button>
+      <div class="msg" id="l_msg" aria-live="polite"></div>
+    </form>
+  </section>
+  <header class="top">
+    <div>
+      <h1>Besichtigungen</h1>
+      <div class="sub" id="summary">Alle Termine und Fakten an einem Ort</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+      <span class="savestate" id="savestate" aria-live="polite"></span>
+      <button class="linkbtn" id="btn-out" type="button">Abmelden</button>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-list" aria-selected="true">Termine</button>
+        <button role="tab" id="tab-cmp" aria-selected="false">Vergleich</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="app" id="app" data-view="list">
+    <aside class="list" id="list-pane">
+      <button class="btn primary" id="btn-new">+ Neue Besichtigung</button>
+      <div id="list"></div>
+    </aside>
+
+    <main class="detail" id="detail">
+      <div class="placeholder" id="ph">Wähle links eine Besichtigung oder lege eine neue an.</div>
+      <form id="form" hidden autocomplete="off">
+        <div class="head">
+          <button type="button" class="btn back" id="btn-back">← Alle Termine</button>
+          <span class="hint" id="fillinfo"></span>
+        </div>
+
+        <section class="s">
+          <h3>Termin und Inserat</h3>
+          <div class="grid wide">
+            <div class="fld full"><label for="f_adresse">Adresse</label><input type="text" id="f_adresse" data-k="adresse" placeholder="Straße Nr., PLZ Ort"></div>
+            <div class="fld"><label for="f_datum">Datum</label><input type="date" id="f_datum" data-k="datum"></div>
+            <div class="fld"><label for="f_uhrzeit">Uhrzeit</label><input type="time" id="f_uhrzeit" data-k="uhrzeit"></div>
+            <div class="fld full"><span class="lab">Status</span><div class="seg" data-k="status" data-opts="Geplant|Besichtigt|Interesse|Beworben|Absage"></div></div>
+            <div class="fld full"><span class="lab">Wo gefunden</span><div class="seg" data-k="quelle" data-opts="Kleinanzeigen|ImmoScout24|Immowelt|WG-Gesucht|ohne-makler|Marketplace|Zeitung|Sonstige"></div></div>
+            <div class="fld full"><label for="f_link">Link zum Inserat</label><input type="url" id="f_link" data-k="link" placeholder="https://"></div>
+          </div>
+        </section>
+
+        <section class="s">
+          <h3>Wohnung und Miete</h3>
+          <div class="grid">
+            <div class="fld"><label for="f_zimmer">Zimmer</label><input type="number" step="0.5" min="0" inputmode="decimal" id="f_zimmer" data-k="zimmer"></div>
+            <div class="fld"><label for="f_groesse">Größe</label><div class="unit"><input type="number" step="0.1" min="0" inputmode="decimal" id="f_groesse" data-k="groesse"><span>m²</span></div></div>
+            <div class="fld"><label for="f_kalt">Kaltmiete</label><div class="unit"><input type="number" step="1" min="0" inputmode="decimal" id="f_kalt" data-k="kalt"><span>€</span></div></div>
+            <div class="fld"><label for="f_warm">Warmmiete</label><div class="unit"><input type="number" step="1" min="0" inputmode="decimal" id="f_warm" data-k="warm"><span>€</span></div></div>
+          </div>
+        </section>
+
+        <section class="s">
+          <h3>Ausstattung</h3>
+          <div class="grid wide">
+            <div class="block">
+              <h4>Küche</h4>
+              <div class="fld"><span class="lab">Vorhanden</span><div class="seg" data-k="kueche" data-opts="Ja|Nein"></div></div>
+              <div class="sub-g" data-parent="kueche" data-show="Ja">
+                <div class="fld"><span class="lab">Wo</span><div class="seg" data-k="kueche_wo" data-opts="Im Raum|Extra Raum"></div></div>
+                <div class="fld"><span class="lab">Kosten</span><div class="seg" data-k="kueche_kosten" data-opts="Extra|Inklusive"></div></div>
+                <div class="fld"><label for="f_kueche_betrag">Betrag extra</label><div class="unit"><input type="number" min="0" inputmode="decimal" id="f_kueche_betrag" data-k="kueche_betrag"><span>€</span></div></div>
+                <div class="fld"><label for="f_kueche_info">Notiz zur Küche</label><input type="text" id="f_kueche_info" data-k="kueche_info" placeholder="z. B. groß, Geräte, Zustand"></div>
+              </div>
+            </div>
+            <div class="block">
+              <h4>Möblierung</h4>
+              <div class="fld"><span class="lab">Zustand</span><div class="seg" data-k="moebliert" data-opts="Möbliert|Teilmöbliert|Unmöbliert"></div></div>
+              <div class="fld"><label for="f_uebernahme">Kosten bei Übernahme</label><div class="unit"><input type="number" min="0" inputmode="decimal" id="f_uebernahme" data-k="uebernahme"><span>€</span></div></div>
+              <div class="fld"><label for="f_uebernahme_info">Was wird übernommen?</label><input type="text" id="f_uebernahme_info" data-k="uebernahme_info" placeholder="z. B. Möbel, Küche, Ablöse"></div>
+            </div>
+            <div class="block">
+              <h4>Bad</h4>
+              <div class="fld"><label for="f_bad">Beschreibung</label><textarea id="f_bad" data-k="bad" rows="3" placeholder="Zustand, Größe, Dusche oder Wanne, Fenster …"></textarea></div>
+            </div>
+            <div class="block">
+              <h4>Stellplatz</h4>
+              <div class="fld"><span class="lab">Vorhanden</span><div class="seg" data-k="stell" data-opts="Ja|Nein"></div></div>
+              <div class="sub-g" data-parent="stell" data-show="Ja">
+                <div class="fld"><span class="lab">Art</span><div class="seg" data-k="stell_art" data-opts="Garage|Tiefgarage|Stellplatz|Carport|Straße"></div></div>
+                <div class="fld"><span class="lab">Kosten</span><div class="seg" data-k="stell_kosten" data-opts="Extra|Inklusive"></div></div>
+                <div class="fld"><label for="f_stell_betrag">Betrag extra</label><div class="unit"><input type="number" min="0" inputmode="decimal" id="f_stell_betrag" data-k="stell_betrag"><span>€</span></div></div>
+              </div>
+            </div>
+            <div class="block">
+              <h4>Draußen</h4>
+              <div class="fld"><span class="lab">Balkon</span><div class="seg" data-k="balkon" data-opts="Ja|Nein"></div></div>
+              <div class="fld"><span class="lab">Terrasse</span><div class="seg" data-k="terrasse" data-opts="Ja|Nein"></div></div>
+              <div class="fld"><span class="lab">Garten</span><div class="seg" data-k="garten" data-opts="Ja|Nein"></div></div>
+            </div>
+            <div class="block">
+              <h4>Keller</h4>
+              <div class="fld"><span class="lab">Vorhanden</span><div class="seg" data-k="keller" data-opts="Ja|Nein"></div></div>
+              <div class="sub-g" data-parent="keller" data-show="Ja">
+                <div class="fld"><span class="lab">Kosten</span><div class="seg" data-k="keller_kosten" data-opts="Extra|Inklusive"></div></div>
+                <div class="fld"><label for="f_keller_betrag">Betrag extra</label><div class="unit"><input type="number" min="0" inputmode="decimal" id="f_keller_betrag" data-k="keller_betrag"><span>€</span></div></div>
+              </div>
+            </div>
+            <div class="block full">
+              <h4>Waschmaschine</h4>
+              <div class="fld"><span class="lab">Vorhanden</span><div class="seg" data-k="wm" data-opts="Ja|Nein"></div></div>
+              <div class="sub-g" data-parent="wm" data-show="Ja">
+                <div class="fld"><span class="lab">Wo</span><div class="seg" data-k="wm_wo" data-opts="In der Wohnung|Im Keller|Waschraum"></div></div>
+                <div class="fld"><span class="lab">System</span><div class="seg" data-k="wm_system" data-opts="Münzsystem|Kostenlos"></div></div>
+              </div>
+              <div class="sub-g" data-parent="wm" data-show="Nein">
+                <div class="fld"><span class="lab">Einbau in der Wohnung erlaubt?</span><div class="seg" data-k="wm_einbau" data-opts="Ja|Nein|Nach Absprache"></div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="s">
+          <h3>Einzug und Vertrag</h3>
+          <div class="grid wide">
+            <div class="fld"><label for="f_einzug">Einzug ab</label><input type="date" id="f_einzug" data-k="einzug"></div>
+            <div class="fld"><span class="lab">Einzugstermin</span><div class="seg" data-k="einzug_art" data-opts="Flexibel|Fix"></div></div>
+            <div class="fld"><span class="lab">Vertrag</span><div class="seg" data-k="vertrag" data-opts="Unbefristet|Befristet|Mindestmietdauer"></div></div>
+            <div class="fld"><label for="f_vertrag_dauer">Dauer (bei befristet oder Mindestmietdauer)</label><input type="text" id="f_vertrag_dauer" data-k="vertrag_dauer" placeholder="z. B. 12 Monate"></div>
+            <div class="fld"><label for="f_kuendigung">Kündigungsfrist</label><input type="text" id="f_kuendigung" data-k="kuendigung" placeholder="z. B. 3 Monate"></div>
+            <div class="fld"><span class="lab">Dogsitting erlaubt</span><div class="seg" data-k="dog" data-opts="Ja|Nein|Nach Absprache"></div></div>
+          </div>
+        </section>
+
+        <section class="s">
+          <h3>Lage und Entfernungen</h3>
+          <div class="fld" style="margin-bottom:14px"><label for="f_gruen">Im Grünen?</label><textarea id="f_gruen" data-k="gruen" rows="2" placeholder="Wald, Felder, Park in der Nähe, Straße, Lärm …"></textarea></div>
+          <div class="dist">
+            <span></span><span class="h">Entfernung (km)</span><span class="h">Auto (Min.)</span><span class="h">Rad (Min.)</span>
+            <span class="n">Elements</span>
+            <input type="number" min="0" step="0.1" inputmode="decimal" data-k="el_km" aria-label="Elements, Entfernung in km">
+            <input type="number" min="0" step="1" inputmode="numeric" data-k="el_auto" aria-label="Elements, Minuten mit dem Auto">
+            <input type="number" min="0" step="1" inputmode="numeric" data-k="el_rad" aria-label="Elements, Minuten mit dem Rad">
+            <span class="n">Pascal</span>
+            <input type="number" min="0" step="0.1" inputmode="decimal" data-k="pa_km" aria-label="Pascal, Entfernung in km">
+            <input type="number" min="0" step="1" inputmode="numeric" data-k="pa_auto" aria-label="Pascal, Minuten mit dem Auto">
+            <input type="number" min="0" step="1" inputmode="numeric" data-k="pa_rad" aria-label="Pascal, Minuten mit dem Rad">
+          </div>
+        </section>
+
+        <section class="s">
+          <h3>Menschen und Notizen</h3>
+          <div class="grid wide">
+            <div class="fld full"><label for="f_nachbarn">Wie sind die Nachbarn?</label><textarea id="f_nachbarn" data-k="nachbarn" rows="3"></textarea></div>
+            <div class="fld full"><label for="f_extra">Extra Infos zur Wohnung</label><textarea id="f_extra" data-k="extra" rows="4"></textarea></div>
+            <div class="fld"><label for="f_kname">Ansprechpartner</label><input type="text" id="f_kname" data-k="kontakt_name"></div>
+            <div class="fld"><label for="f_ktel">Telefon</label><input type="text" id="f_ktel" data-k="kontakt_tel" inputmode="tel"></div>
+            <div class="fld"><label for="f_kmail">E-Mail</label><input type="text" id="f_kmail" data-k="kontakt_mail" inputmode="email"></div>
+          </div>
+        </section>
+
+        <div class="actions"><button type="button" class="btn danger" id="btn-del">Besichtigung löschen</button></div>
+      </form>
+    </main>
+  </div>
+
+  <div id="cmp-pane" hidden>
+    <div class="cmp"><table id="cmp"></table></div>
+    <p class="hint" style="margin-top:10px">Zeile anklicken, um die Besichtigung zu öffnen. Leere Felder zeigen einen Strich.</p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+(function(){
+  var COLL = 'besichtigungen';
+  var db = null, docs = {}, sel = null, dirty = {}, inflight = {}, timers = {}, unsub = null;
+  var $ = function(s, r){ return (r||document).querySelector(s); };
+  var $$ = function(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+
+  var KEYS = ['adresse','datum','uhrzeit','status','quelle','link','zimmer','groesse','kalt','warm',
+    'kueche','kueche_wo','kueche_kosten','kueche_betrag','kueche_info','moebliert','uebernahme','uebernahme_info','bad','stell','stell_art','stell_kosten','stell_betrag',
+    'balkon','terrasse','garten','keller','keller_kosten','keller_betrag','wm','wm_wo','wm_system','wm_einbau',
+    'einzug','einzug_art','vertrag','vertrag_dauer','kuendigung','dog','gruen',
+    'el_km','el_auto','el_rad','pa_km','pa_auto','pa_rad','nachbarn','extra','kontakt_name','kontakt_tel','kontakt_mail'];
+
+  function empty(v){ return v === undefined || v === null || String(v).trim() === ''; }
+  function num(v){ var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; }
+  function eur(v){ var n = num(v); return n === null ? null : n.toLocaleString('de-DE', {maximumFractionDigits:2}) + ' €'; }
+  function fdate(d, t){
+    if (empty(d)) return '';
+    var p = d.split('-'); if (p.length !== 3) return d;
+    var dt = new Date(+p[0], +p[1]-1, +p[2]);
+    var s = dt.toLocaleDateString('de-DE', {weekday:'short', day:'2-digit', month:'2-digit'});
+    return s + (empty(t) ? '' : ' · ' + t);
+  }
+  function today(){ var n = new Date(); return n.getFullYear() + '-' + String(n.getMonth()+1).padStart(2,'0') + '-' + String(n.getDate()).padStart(2,'0'); }
+  function filled(d){ var c = 0; KEYS.forEach(function(k){ if (!empty(d[k])) c++; }); return c; }
+
+  /* ---------- segmented controls ---------- */
+  $$('.seg').forEach(function(seg){
+    seg.dataset.opts.split('|').forEach(function(o){
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = o; b.dataset.v = o; b.setAttribute('aria-pressed', 'false');
+      seg.appendChild(b);
+    });
+    seg.addEventListener('click', function(e){
+      var b = e.target.closest('button'); if (!b || !sel) return;
+      var k = seg.dataset.k, cur = docs[sel][k];
+      setVal(k, cur === b.dataset.v ? '' : b.dataset.v);
+      paintSeg(seg, docs[sel][k]);
+      applyDim();
+    });
+  });
+  function paintSeg(seg, v){
+    $$('button', seg).forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.v === v ? 'true' : 'false'); });
+  }
+  function applyDim(){
+    if (!sel) return;
+    $$('.sub-g').forEach(function(g){
+      var v = docs[sel][g.dataset.parent];
+      g.classList.toggle('dim', !empty(v) && v !== g.dataset.show);
+    });
+  }
+
+  /* ---------- form binding ---------- */
+  $$('input[data-k], textarea[data-k]').forEach(function(el){
+    el.addEventListener('input', function(){ if (sel) setVal(el.dataset.k, el.value); });
+  });
+  function setVal(k, v){
+    var d = docs[sel]; if (!d) return;
+    if (empty(v)) delete d[k]; else d[k] = v;
+    dirty[sel] = true;
+    renderList(); updateFillInfo();
+    scheduleSave(sel);
+  }
+  function fillForm(){
+    var d = docs[sel] || {};
+    $$('input[data-k], textarea[data-k]').forEach(function(el){
+      var v = d[el.dataset.k]; v = empty(v) ? '' : String(v);
+      if (el.value !== v) el.value = v;
+    });
+    $$('.seg').forEach(function(seg){ paintSeg(seg, d[seg.dataset.k]); });
+    applyDim(); updateFillInfo();
+  }
+  function updateFillInfo(){
+    if (!sel) return;
+    $('#fillinfo').textContent = filled(docs[sel]) + ' von ' + KEYS.length + ' Feldern ausgefüllt';
+  }
+
+  /* ---------- saving ---------- */
+  function setState(msg, err){ var s = $('#savestate'); s.textContent = msg; s.className = 'savestate' + (err ? ' err' : ''); }
+  function scheduleSave(id){
+    setState('Speichert …');
+    clearTimeout(timers[id]);
+    timers[id] = setTimeout(function(){ flush(id); }, 600);
+  }
+  function flush(id){
+    if (!db) { setState('Nur lokal, Speichern ist hier nicht verfügbar.', true); return; }
+    if (inflight[id]) { timers[id] = setTimeout(function(){ flush(id); }, 300); return; }
+    if (!docs[id]) return;
+    inflight[id] = true;
+    var snapshot = JSON.parse(JSON.stringify(docs[id]));
+    db.collection(COLL).doc(id).set(snapshot).then(function(){
+      inflight[id] = false;
+      if (JSON.stringify(docs[id]) === JSON.stringify(snapshot)) { delete dirty[id]; setState('Gespeichert'); }
+      else scheduleSave(id);
+    }, function(e){
+      inflight[id] = false;
+      setState('Speichern fehlgeschlagen, bitte nochmal versuchen.', true);
+    });
+  }
+
+  /* ---------- list ---------- */
+  function sorted(){
+    return Object.keys(docs).map(function(id){ return {id:id, d:docs[id]}; }).sort(function(a,b){
+      var x = (a.d.datum||'9999') + (a.d.uhrzeit||'99:99'), y = (b.d.datum||'9999') + (b.d.uhrzeit||'99:99');
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
+  }
+  function cardEl(id, d){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'card'; b.dataset.id = id;
+    if (id === sel) b.setAttribute('aria-current', 'true');
+    var t = document.createElement('div'); t.className = 't'; t.textContent = empty(d.adresse) ? 'Neue Besichtigung' : d.adresse;
+    var dd = document.createElement('div'); dd.className = 'd';
+    var when = fdate(d.datum, d.uhrzeit);
+    dd.textContent = [when || 'Termin offen', d.quelle].filter(Boolean).join(' · ');
+    var parts = [];
+    if (eur(d.kalt)) parts.push(eur(d.kalt) + ' kalt');
+    if (eur(d.warm)) parts.push(eur(d.warm) + ' warm');
+    if (!empty(d.groesse)) parts.push(d.groesse + ' m²');
+    if (!empty(d.zimmer)) parts.push(d.zimmer + ' Zi');
+    var p = document.createElement('div'); p.className = 'p'; p.textContent = parts.join(' · ') || 'Noch keine Preise';
+    var row = document.createElement('div'); row.className = 'row';
+    var pill = document.createElement('span'); pill.className = 'pill ' + (d.status || ''); pill.textContent = d.status || 'Ohne Status';
+    var f = document.createElement('span'); f.className = 'fill'; f.textContent = filled(d) + '/' + KEYS.length;
+    row.appendChild(pill); row.appendChild(f);
+    b.appendChild(t); b.appendChild(dd); b.appendChild(p); b.appendChild(row);
+    return b;
+  }
+  function renderList(){
+    var box = $('#list'); box.textContent = '';
+    var all = sorted(), t = today();
+    var up = all.filter(function(x){ return empty(x.d.datum) || x.d.datum >= t; });
+    var past = all.filter(function(x){ return !empty(x.d.datum) && x.d.datum < t; });
+    if (!all.length){
+      var e = document.createElement('div'); e.className = 'empty';
+      e.textContent = 'Noch keine Besichtigung. Mit „Neue Besichtigung“ legst du den ersten Termin an.';
+      box.appendChild(e);
+    }
+    function grp(title, items){
+      if (!items.length) return;
+      var h = document.createElement('div'); h.className = 'group-h'; h.textContent = title; box.appendChild(h);
+      var w = document.createElement('div'); w.style.cssText = 'display:flex;flex-direction:column;gap:10px;margin-top:8px';
+      items.forEach(function(x){ w.appendChild(cardEl(x.id, x.d)); });
+      box.appendChild(w);
+    }
+    grp('Anstehend', up); grp('Vergangen', past);
+    var n = all.length;
+    var cnt = function(s){ return all.filter(function(x){ return x.d.status === s; }).length; };
+    $('#summary').textContent = n ? (n + (n === 1 ? ' Besichtigung' : ' Besichtigungen') + ' · ' + up.length + ' anstehend · ' + cnt('Interesse') + ' mit Interesse') : 'Alle Termine und Fakten an einem Ort';
+    if (!$('#cmp-pane').hidden) renderCmp();
+  }
+  $('#list').addEventListener('click', function(e){
+    var c = e.target.closest('.card'); if (c) select(c.dataset.id);
+  });
+
+  function select(id){
+    sel = id;
+    var has = !!(id && docs[id]);
+    $('#form').hidden = !has; $('#ph').hidden = has;
+    if (has){ fillForm(); $('#app').dataset.view = 'detail'; }
+    else $('#app').dataset.view = 'list';
+    renderList();
+    if (has) window.scrollTo(0, 0);
+  }
+  $('#btn-back').addEventListener('click', function(){ $('#app').dataset.view = 'list'; });
+
+  $('#btn-new').addEventListener('click', function(){
+    var id = 'b' + Date.now().toString(36);
+    docs[id] = { status: 'Geplant' };
+    dirty[id] = true;
+    select(id);
+    $('#f_adresse').focus();
+    scheduleSave(id);
+  });
+
+  var armed = false, armTimer = null;
+  $('#btn-del').addEventListener('click', function(){
+    var b = $('#btn-del');
+    if (!armed){
+      armed = true; b.classList.add('armed'); b.textContent = 'Wirklich löschen? Nochmal klicken';
+      armTimer = setTimeout(disarm, 4000); return;
+    }
+    var id = sel; disarm();
+    delete docs[id]; delete dirty[id]; clearTimeout(timers[id]);
+    sel = null; select(null);
+    if (db) db.collection(COLL).doc(id).delete().then(function(){ setState('Gelöscht'); }, function(){ setState('Löschen fehlgeschlagen.', true); });
+  });
+  function disarm(){ armed = false; clearTimeout(armTimer); var b = $('#btn-del'); b.classList.remove('armed'); b.textContent = 'Besichtigung löschen'; }
+
+  /* ---------- comparison ---------- */
+  function yn(v){ return v === 'Ja' ? '<span class="yes">Ja</span>' : v === 'Nein' ? '<span class="no">Nein</span>' : null; }
+  var COLS = [
+    ['Termin', function(d){ return fdate(d.datum, d.uhrzeit); }],
+    ['Adresse', function(d){ return d.adresse; }],
+    ['m²', function(d){ return d.groesse; }],
+    ['Zi', function(d){ return d.zimmer; }],
+    ['Kalt', function(d){ return eur(d.kalt); }],
+    ['Warm', function(d){ return eur(d.warm); }],
+    ['Küche', function(d){ return d.kueche === 'Ja' ? ['Ja', d.kueche_wo, d.kueche_kosten].filter(Boolean).join(', ') : d.kueche; }],
+    ['Möblierung', function(d){ return [d.moebliert, eur(d.uebernahme) ? 'Übernahme ' + eur(d.uebernahme) : ''].filter(Boolean).join(', '); }],
+    ['Bad', function(d){ return d.bad; }],
+    ['Stellplatz', function(d){ return d.stell === 'Ja' ? [d.stell_art || 'Ja', d.stell_kosten].filter(Boolean).join(', ') : d.stell; }],
+    ['Balkon/Terr./Garten', function(d){ var a = []; if (d.balkon === 'Ja') a.push('Balkon'); if (d.terrasse === 'Ja') a.push('Terrasse'); if (d.garten === 'Ja') a.push('Garten'); return a.length ? a.join(' + ') : ((d.balkon || d.terrasse || d.garten) ? 'Nix grün' : ''); }],
+    ['Keller', function(d){ return d.keller === 'Ja' ? ['Ja', d.keller_kosten].filter(Boolean).join(', ') : d.keller; }],
+    ['Waschmaschine', function(d){ return d.wm === 'Ja' ? [d.wm_wo, d.wm_system].filter(Boolean).join(', ') || 'Ja' : (d.wm === 'Nein' ? 'Nein' + (d.wm_einbau ? ', Einbau: ' + d.wm_einbau : '') : ''); }],
+    ['Einzug', function(d){ return empty(d.einzug) ? '' : (d.einzug.split('-').reverse().join('.') + (d.einzug_art ? ' (' + d.einzug_art + ')' : '')); }],
+    ['Vertrag', function(d){ return [d.vertrag, d.vertrag_dauer].filter(Boolean).join(', '); }],
+    ['Hund', function(d){ return d.dog; }],
+    ['Elements', function(d){ return dist(d.el_km, d.el_auto, d.el_rad); }],
+    ['Pascal', function(d){ return dist(d.pa_km, d.pa_auto, d.pa_rad); }],
+    ['Status', function(d){ return d.status; }]
+  ];
+  function dist(km, a, r){ var p = []; if (!empty(km)) p.push(km + ' km'); if (!empty(a)) p.push(a + ' Min Auto'); if (!empty(r)) p.push(r + ' Min Rad'); return p.join(' · '); }
+  function renderCmp(){
+    var t = $('#cmp'); t.textContent = '';
+    var thead = t.createTHead().insertRow();
+    COLS.forEach(function(c){ var th = document.createElement('th'); th.textContent = c[0]; thead.appendChild(th); });
+    var body = t.createTBody();
+    sorted().forEach(function(x){
+      var tr = body.insertRow(); tr.dataset.id = x.id;
+      COLS.forEach(function(c){
+        var td = tr.insertCell(), v = c[1](x.d);
+        if (empty(v)) { td.textContent = '–'; td.className = 'na'; }
+        else if (v === 'Ja' || v === 'Nein') td.innerHTML = yn(v);
+        else td.textContent = v;
+      });
+    });
+    if (!body.rows.length){ var r = body.insertRow(), c = r.insertCell(); c.colSpan = COLS.length; c.className = 'na'; c.textContent = 'Noch keine Besichtigungen.'; }
+  }
+  $('#cmp').addEventListener('click', function(e){
+    var tr = e.target.closest('tr'); if (!tr || !tr.dataset.id) return;
+    showTab('list'); select(tr.dataset.id);
+  });
+  function showTab(w){
+    var list = w === 'list';
+    $('#tab-list').setAttribute('aria-selected', list); $('#tab-cmp').setAttribute('aria-selected', !list);
+    $('#app').hidden = !list; $('#cmp-pane').hidden = list;
+    if (!list) renderCmp();
+  }
+  $('#tab-list').addEventListener('click', function(){ showTab('list'); });
+  $('#tab-cmp').addEventListener('click', function(){ showTab('cmp'); });
+
+  /* ---------- data (Supabase) ---------- */
+  var TABLE = 'besichtigungen', sb = null, channel = null, loadedOnce = false;
+  var SEED = [
+    {id:'leiershohlstr-4', data:{adresse:'Leiershohlstraße 4, Eschborn', datum:'2026-12-04', status:'Geplant', quelle:'ImmoScout24', link:'https://www.immobilienscout24.de/expose/172324514', zimmer:'2', groesse:'55', kalt:'650', warm:'840', kueche:'Nein', stell:'Nein', balkon:'Nein', terrasse:'Nein', garten:'Nein', extra:'Souterrain. Inserat: Gemütliche 2-Zimmer-Souterrain-Wohnung in ruhiger Lage von Eschborn! Einzug laut Inserat ab sofort.'}},
+    {id:'langer-weg-1', data:{adresse:'Langer Weg 1, Eschborn-Niederhöchstadt', datum:'2026-11-29', uhrzeit:'14:00', status:'Geplant', quelle:'ImmoScout24', link:'https://www.immobilienscout24.de/expose/172713565', zimmer:'1', groesse:'30', kalt:'590', warm:'710', kueche:'Ja', einzug:'2027-01-01', extra:'Online-Besichtigung. Einbauküche, Balkon oder Terrasse laut Inserat. Auch auf ohne-makler, Immowelt und Kleinanzeigen inseriert (Rotdornweg 4 ist dieselbe Wohnung).'}},
+    {id:'hasslerstr-31', data:{adresse:'Hasslerstr. 31, Bad Soden', datum:'2026-12-03', uhrzeit:'17:00', status:'Geplant', quelle:'Kleinanzeigen', kalt:'795', warm:'900', kueche:'Ja', kueche_info:'groß', stell:'Ja', bad:'modern, mittelgroß', extra:'Bett in Nische. Stellplatz: offen, ob inklusive oder extra (nachfragen).', kontakt_name:'Maren Reichert'}}
+  ];
+  function chk(r){ if (r && r.error) throw r.error; return r; }
+  var db = {
+    collection: function(){ return { doc: function(id){ return {
+      set: function(data){ return sb.from(TABLE).upsert({id:id, data:data, updated_at:new Date().toISOString()}).then(chk); },
+      delete: function(){ return sb.from(TABLE).delete().eq('id', id).then(chk); }
+    }; } }; }
+  };
+  function load(){
+    if (!sb) return Promise.resolve();
+    return sb.from(TABLE).select('id,data').then(function(r){
+      if (r.error){ setState('Daten konnten nicht geladen werden. Gibt es die Tabelle schon?', true); return; }
+      onSnap({ docs: r.data.map(function(x){ return { id:x.id, data:function(){ return x.data; } }; }) });
+      loadedOnce = true; renderList(); setState('');
+    });
+  }
+  function showSeed(){
+    var box = $('#list'); if (!loadedOnce || Object.keys(docs).length || !sb || document.body.classList.contains('locked')) return;
+    var d = document.createElement('div'); d.className = 'seedbox';
+    var p = document.createElement('div'); p.textContent = 'Hier ist noch nichts gespeichert. Die drei bisherigen Besichtigungen (Leiershohlstraße 4, Langer Weg 1, Hasslerstr. 31) kannst du übernehmen.';
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn primary'; b.textContent = 'Bisherige Besichtigungen übernehmen';
+    b.addEventListener('click', function(){
+      b.disabled = true;
+      sb.from(TABLE).upsert(SEED.map(function(s){ return {id:s.id, data:s.data}; })).then(function(r){
+        if (r.error){ b.disabled = false; setState('Übernehmen fehlgeschlagen.', true); } else load();
+      });
+    });
+    d.appendChild(p); d.appendChild(b); box.appendChild(d);
+  }
+  var baseRenderList = renderList;
+  renderList = function(){ baseRenderList(); showSeed(); };
+
+  function onSession(session){
+    document.body.classList.toggle('locked', !session);
+    if (channel){ sb.removeChannel(channel); channel = null; }
+    if (!session){ docs = {}; sel = null; dirty = {}; select(null); return; }
+    load();
+    channel = sb.channel('besichtigungen-sync').on('postgres_changes', {event:'*', schema:'public', table:TABLE}, function(){ load(); }).subscribe();
+  }
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden && sb && !document.body.classList.contains('locked') && !Object.keys(dirty).length) load();
+  });
+
+  $('#login-form').addEventListener('submit', function(e){
+    e.preventDefault();
+    var msg = $('#l_msg'); msg.textContent = '';
+    if (!sb){ msg.textContent = 'Der Schlüssel in config.js fehlt.'; return; }
+    $('#l_go').disabled = true;
+    sb.auth.signInWithPassword({ email: $('#l_mail').value.trim(), password: $('#l_pw').value }).then(function(r){
+      $('#l_go').disabled = false;
+      if (r.error) msg.textContent = 'Anmeldung fehlgeschlagen. E-Mail oder Passwort stimmen nicht.';
+      else $('#l_pw').value = '';
+    });
+  });
+  $('#btn-out').addEventListener('click', function(){ if (sb) sb.auth.signOut(); });
+
+  renderList();
+  if (window.supabase && window.SUPABASE_URL && window.SUPABASE_ANON_KEY){
+    sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+    sb.auth.getSession().then(function(r){ onSession(r.data && r.data.session); });
+    sb.auth.onAuthStateChange(function(ev, session){ if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') onSession(session); });
+  } else {
+    $('#l_msg').textContent = 'Der Schlüssel in config.js fehlt noch.';
+  }
+})();
+</script>
+</body>
+</html>
