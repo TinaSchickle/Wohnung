@@ -134,19 +134,9 @@ body:not(.locked) #login{display:none}
 .linkbtn{border:0;background:none;color:var(--muted);text-decoration:underline;cursor:pointer;padding:0;font-size:13px}
 </style>
 </head>
-<body class="locked">
+<body>
 
 <div class="wrap">
-  <section class="login" id="login">
-    <h2>Anmelden</h2>
-    <div class="hint">Die Besichtigungen sind nur mit deinem Konto sichtbar.</div>
-    <form id="login-form">
-      <div class="fld"><label for="l_mail">E-Mail</label><input type="text" id="l_mail" inputmode="email" autocomplete="username"></div>
-      <div class="fld"><label for="l_pw">Passwort</label><input type="password" id="l_pw" autocomplete="current-password" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)"></div>
-      <button class="btn primary" type="submit" id="l_go">Anmelden</button>
-      <div class="msg" id="l_msg" aria-live="polite"></div>
-    </form>
-  </section>
   <header class="top">
     <div>
       <h1>Besichtigungen</h1>
@@ -154,7 +144,6 @@ body:not(.locked) #login{display:none}
     </div>
     <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
       <span class="savestate" id="savestate" aria-live="polite"></span>
-      <button class="linkbtn" id="btn-out" type="button">Abmelden</button>
       <div class="tabs" role="tablist">
         <button role="tab" id="tab-list" aria-selected="true">Termine</button>
         <button role="tab" id="tab-cmp" aria-selected="false">Vergleich</button>
@@ -575,7 +564,7 @@ body:not(.locked) #login{display:none}
     });
   }
   function showSeed(){
-    var box = $('#list'); if (!loadedOnce || Object.keys(docs).length || !sb || document.body.classList.contains('locked')) return;
+    var box = $('#list'); if (!loadedOnce || Object.keys(docs).length || !sb) return;
     var d = document.createElement('div'); d.className = 'seedbox';
     var p = document.createElement('div'); p.textContent = 'Hier ist noch nichts gespeichert. Die drei bisherigen Besichtigungen (Leiershohlstraße 4, Langer Weg 1, Hasslerstr. 31) kannst du übernehmen.';
     var b = document.createElement('button'); b.type = 'button'; b.className = 'btn primary'; b.textContent = 'Bisherige Besichtigungen übernehmen';
@@ -590,37 +579,20 @@ body:not(.locked) #login{display:none}
   var baseRenderList = renderList;
   renderList = function(){ baseRenderList(); showSeed(); };
 
-  function onSession(session){
-    document.body.classList.toggle('locked', !session);
-    if (channel){ sb.removeChannel(channel); channel = null; }
-    if (!session){ docs = {}; sel = null; dirty = {}; select(null); return; }
+  function start(){
     load();
     channel = sb.channel('besichtigungen-sync').on('postgres_changes', {event:'*', schema:'public', table:TABLE}, function(){ load(); }).subscribe();
   }
   document.addEventListener('visibilitychange', function(){
-    if (!document.hidden && sb && !document.body.classList.contains('locked') && !Object.keys(dirty).length) load();
+    if (!document.hidden && sb && !Object.keys(dirty).length) load();
   });
-
-  $('#login-form').addEventListener('submit', function(e){
-    e.preventDefault();
-    var msg = $('#l_msg'); msg.textContent = '';
-    if (!sb){ msg.textContent = 'Der Schlüssel in config.js fehlt.'; return; }
-    $('#l_go').disabled = true;
-    sb.auth.signInWithPassword({ email: $('#l_mail').value.trim(), password: $('#l_pw').value }).then(function(r){
-      $('#l_go').disabled = false;
-      if (r.error) msg.textContent = 'Anmeldung fehlgeschlagen. E-Mail oder Passwort stimmen nicht.';
-      else $('#l_pw').value = '';
-    });
-  });
-  $('#btn-out').addEventListener('click', function(){ if (sb) sb.auth.signOut(); });
 
   renderList();
   if (window.supabase && window.SUPABASE_URL && window.SUPABASE_ANON_KEY){
     sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
-    sb.auth.getSession().then(function(r){ onSession(r.data && r.data.session); });
-    sb.auth.onAuthStateChange(function(ev, session){ if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') onSession(session); });
+    start();
   } else {
-    $('#l_msg').textContent = 'Der Schlüssel in config.js fehlt noch.';
+    setState('Der Schlüssel in config.js fehlt noch, Speichern ist aus.', true);
   }
 })();
 </script>
