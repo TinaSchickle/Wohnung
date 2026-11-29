@@ -555,6 +555,16 @@ body:not(.locked) #login{display:none}
       delete: function(){ return sb.from(TABLE).delete().eq('id', id).then(chk); }
     }; } }; }
   };
+  function onSnap(snap){
+    var next = {};
+    snap.docs.forEach(function(s){ next[s.id] = JSON.parse(JSON.stringify(s.data() || {})); });
+    Object.keys(dirty).forEach(function(id){ if (docs[id]) next[id] = docs[id]; });
+    var changedSel = sel && JSON.stringify(next[sel]) !== JSON.stringify(docs[sel]);
+    docs = next;
+    if (sel && !docs[sel]) { sel = null; select(null); return; }
+    renderList();
+    if (changedSel && !dirty[sel]) fillForm();
+  }
   function load(){
     if (!sb) return Promise.resolve();
     return sb.from(TABLE).select('id,data').then(function(r){
