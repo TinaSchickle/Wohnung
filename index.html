@@ -59,6 +59,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.01em}
 .card:hover{border-color:var(--muted)}
 .card[aria-current="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
 .card .t{font-weight:700;overflow-wrap:anywhere}
+.card.struck .t,.card.struck .d,.card.struck .p,tr.struck td{text-decoration:line-through}
+.card.struck,tr.struck td{opacity:.55}
 .card .d{color:var(--muted);font-size:13px;margin-top:2px}
 .card .p{font-size:13.5px;margin-top:6px;font-variant-numeric:tabular-nums}
 .card .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
@@ -172,6 +174,7 @@ body:not(.locked) #login{display:none}
             <div class="fld"><label for="f_datum">Datum</label><input type="date" id="f_datum" data-k="datum"></div>
             <div class="fld"><label for="f_uhrzeit">Uhrzeit</label><input type="time" id="f_uhrzeit" data-k="uhrzeit"></div>
             <div class="fld full"><span class="lab">Status</span><div class="seg" data-k="status" data-opts="Geplant|Besichtigt|Interesse|Beworben|Absage"></div></div>
+            <div class="fld full"><span class="lab">Durchgestrichen</span><div class="seg" data-k="gestrichen" data-opts="Ja|Nein"></div></div>
             <div class="fld full"><span class="lab">Wo gefunden</span><div class="seg" data-k="quelle" data-opts="Kleinanzeigen|ImmoScout24|Immowelt|WG-Gesucht|ohne-makler|Marketplace|Zeitung|Sonstige"></div></div>
             <div class="fld full"><label for="f_link">Link zum Inserat</label><input type="url" id="f_link" data-k="link" placeholder="https://"></div>
           </div>
@@ -408,7 +411,7 @@ body:not(.locked) #login{display:none}
   }
   function cardEl(id, d){
     var b = document.createElement('button');
-    b.type = 'button'; b.className = 'card'; b.dataset.id = id;
+    b.type = 'button'; b.className = d.gestrichen === 'Ja' ? 'card struck' : 'card'; b.dataset.id = id;
     if (id === sel) b.setAttribute('aria-current', 'true');
     var t = document.createElement('div'); t.className = 't'; t.textContent = empty(d.adresse) ? 'Neue Besichtigung' : d.adresse;
     var dd = document.createElement('div'); dd.className = 'd';
@@ -519,6 +522,7 @@ body:not(.locked) #login{display:none}
     var body = t.createTBody();
     sorted().forEach(function(x){
       var tr = body.insertRow(); tr.dataset.id = x.id;
+      if (x.d.gestrichen === 'Ja') tr.className = 'struck';
       COLS.forEach(function(c){
         var td = tr.insertCell(), v = c[1](x.d);
         if (empty(v)) { td.textContent = '–'; td.className = 'na'; }
